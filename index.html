@@ -73,7 +73,7 @@
   /* ---------- Skjermer ---------- */
   .screen{position:fixed;inset:0;z-index:15;transition:opacity .3s,visibility 0s}
   #menu{display:flex;flex-direction:column;align-items:center;justify-content:space-between;pointer-events:none;
-    padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+    padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
     background:linear-gradient(to bottom,rgba(6,10,26,.75) 0%,rgba(6,10,26,.15) 32%,rgba(6,10,26,0) 52%,rgba(6,10,26,.2) 70%,rgba(6,10,26,.78) 100%)}
   #menu button{pointer-events:auto}
   .menu-top{text-align:center;margin-top:clamp(18px,4vh,40px);width:100%;padding:0 70px}
@@ -208,7 +208,7 @@
   }
   @media (orientation:landscape) and (max-height:520px){
     .btn-ai{min-height:44px;font-size:14px;padding:0 18px} .btn-ai span{font-size:18px}
-    .menu-mid{top:auto;bottom:max(14px,env(safe-area-inset-bottom))} .btn-play{min-height:60px;font-size:20px;padding:0 24px} .side-btn{min-height:52px;font-size:14px} .tip{display:none}
+    .menu-mid{top:auto;bottom:max(26px,env(safe-area-inset-bottom))} .btn-play{min-height:60px;font-size:20px;padding:0 24px} .side-btn{min-height:52px;font-size:14px} .tip{display:none}
     .menu-stats .pill{font-size:11px;padding:3px 8px} .menu-top{margin-top:6px}
     .side-btn small{display:none}
     .sheet{padding:10px 12px 12px} .skin{min-height:128px;flex-basis:112px;padding-top:18px} .skin .ic{font-size:32px} .skin small{display:none} .skin .lockb{top:34px;font-size:18px}
@@ -317,7 +317,7 @@
     #over #oAiBoard,#over #oBoard{max-height:92px} #over #oAiBoard .row,#over #oBoard .row{padding:2px 8px;font-size:11px} #over .over-msg{display:none} #over #oAi .ranks{display:none} #over #oAi h3{margin:0 0 2px;font-size:13px}
     #over #oAi h3,#over #oAi .ranks{margin-bottom:4px}
   }
-  #credit{position:fixed;left:0;right:0;bottom:max(0px,env(safe-area-inset-bottom));height:14px;line-height:14px;text-align:center;font-size:12px;letter-spacing:.06em;opacity:.6;pointer-events:none;z-index:16;color:#fff;text-shadow:0 1px 2px #000}
+  #credit{position:fixed;left:0;right:0;bottom:max(0px,env(safe-area-inset-bottom));height:20px;line-height:20px;text-align:center;font-size:16px;letter-spacing:.06em;opacity:.85;pointer-events:none;z-index:16;color:#fff;text-shadow:0 1px 2px #000}
   @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
   @keyframes twinkle{0%,100%{opacity:.2;transform:scale(.6) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
   @keyframes shine{0%,55%{left:-60%}100%{left:140%}}
