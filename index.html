@@ -2095,7 +2095,7 @@ function spawnRow() {
   const entries = [], coinSpec = [];
   const free = rndInt(0, 2), others = [0, 1, 2].filter(l => l !== free);
   const low = () => pick(['snow', 'gift', 'tree']);
-  const trainE = (lane, len, moving) => ({ type: 'train', lane, len, moving, climb: Math.random() < 0.4 });
+  const trainE = (lane, len, moving) => { const climb = Math.random() < 0.4; return { type: 'train', lane, len, moving: moving && !climb, climb }; };
   const mv = () => dist > 250 && Math.random() < 0.5;
   const anyObs = lane => { const r = Math.random(); return r < 0.36 ? { type: low(), lane } : r < 0.58 ? { type: 'barrier', lane } : r < 0.82 ? trainE(lane, rnd(8, 14), mv()) : { type: 'wall', lane }; };
   const coinLine = (lane, n, y) => { for (let j = 0; j < n; j++) coinSpec.push({ lane, dz: (j - (n - 1) / 2) * 1.6, y: y || 0.9, heart: Math.random() < 0.12 }); };
