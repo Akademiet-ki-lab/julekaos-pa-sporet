@@ -384,7 +384,7 @@
   <div class="sheet">
     <button class="x" id="aiClose" type="button" aria-label="Lukk">✕</button>
     <h2>🤖 KI-modus</h2>
-    <p class="lead">Seks KI-spillere løper på de samme sporene som deg – hver med sin egen rute, og de hopper, sklir og bytter spor. Følg live-stillingen på lista til høyre!</p>
+    <p class="lead">Fire KI-spillere løper på de samme sporene som deg – hver med sin egen rute, og de hopper, sklir og bytter spor. Følg live-stillingen på lista til høyre!</p>
     <div class="set-row ai-diff"><label>🎚️ Nivå</label>
       <div class="seg" id="segAi"><button type="button" data-v="easy">Lett</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="hard">Vanskelig</button></div></div>
     <div class="ai-title">Dine motstandere</div>
@@ -1363,9 +1363,66 @@ function makeWalker() {
     hall.add(w.g); walkers.push(w);
   }
 })();
-/* ---------- Liv i menyen: passerende tog, flimrende lys og snø nær kameraet ---------- */
+/* ---------- Utendørs menybakgrunn: himmel, by, skyer, viadukt og tog (animert) ---------- */
+const outdoor = new THREE.Group(); outdoor.visible = false; scene.add(outdoor);
+const skyTex = makeTex(8, 256, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#2b6fd0'); gr.addColorStop(0.55, '#7cc4f2'); gr.addColorStop(1, '#e6f6ff');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+outdoor.add(new THREE.Mesh(new THREE.SphereGeometry(260, 32, 20), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })));
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff3b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+sunSprite.position.set(-70, 52, 190); sunSprite.scale.set(70, 70, 1); outdoor.add(sunSprite);
+[[-60, -28, 150, 0x58b86a, 2.6], [70, -30, 160, 0x3f9e62, 2.2], [0, -34, 200, 0x6cc977, 3]].forEach(h => {
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(70, 24, 14), new THREE.MeshBasicMaterial({ color: h[3], fog: false }));
+  hill.scale.set(h[4], 0.42, 1); hill.position.set(h[0], h[1], h[2]); outdoor.add(hill);
+});
+const bCols = [0xf4a6c0, 0x9ad0ff, 0xffe08a, 0xbff5d6, 0xc7b8ff, 0xffffff, 0x7fb6e8, 0xffb78a];
+for (let i = 0; i < 50; i++) {
+  const w = rnd(7, 14), h = rnd(12, 46), d = rnd(6, 12);
+  const b = new THREE.Mesh(bgeo(w, h, d), new THREE.MeshBasicMaterial({ color: pick(bCols), fog: false }));
+  b.position.set(-200 + i * 8 + rnd(-2, 2), h / 2 - 6, rnd(120, 150)); outdoor.add(b);
+  if (Math.random() < 0.6) {
+    const roof = new THREE.Mesh(bgeo(w * 0.5, 2.5, d * 0.5), new THREE.MeshBasicMaterial({ color: 0xd8232a, fog: false }));
+    roof.position.set(b.position.x, b.position.y + h / 2 + 1.25, b.position.z); outdoor.add(roof);
+  }
+}
+const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.93, fog: false });
+const clouds = [];
+for (let i = 0; i < 10; i++) {
+  const c = new THREE.Group(), n = rndInt(3, 5);
+  for (let k = 0; k < n; k++) {
+    const s = new THREE.Mesh(sgeo(rnd(2.6, 4.2)), cloudMat);
+    s.position.set(k * 3.4 - n * 1.7, rnd(-0.6, 0.9), rnd(-1.2, 1.2)); s.scale.set(1.25, 0.75, 1); c.add(s);
+  }
+  c.position.set(rnd(-170, 170), rnd(26, 52), rnd(70, 200)); c.userData.sp = rnd(0.8, 2.2);
+  clouds.push(c); outdoor.add(c);
+}
+const viaduct = new THREE.Group(); viaduct.position.set(0, 0, 80); outdoor.add(viaduct);
+M(viaduct, 460, 1.8, 7, 0xd9d4c8, 0, 0.9, 0);
+M(viaduct, 460, 0.16, 0.16, 0x9aa2ae, 0, 1.88, 1.6); M(viaduct, 460, 0.16, 0.16, 0x9aa2ae, 0, 1.88, -1.6);
+for (let x = -230; x <= 230; x += 16) M(viaduct, 1.8, 26, 2.2, 0xc9c2b2, x, -12, 0);
 const passTrain = buildTrain(12, true);
-passTrain.rotation.y = Math.PI / 2; passTrain.visible = false; hall.add(passTrain);
+passTrain.rotation.y = Math.PI / 2; passTrain.visible = false; viaduct.add(passTrain);
+
+/* ---------- Innendørs elementer skjules i menyen (vegger, tak, skilt, lamper) ---------- */
+segs.forEach(s => s.children.forEach(c => {
+  const p = c.geometry && c.geometry.parameters;
+  const hide = c.material === tileMat || c.material === bulbMat || c.type === 'LineSegments' ||
+    (p && (p.width === SEG || p.width === 13.4 || p.width === 6.5 || p.width === 4.4 || p.width === 1.45 || p.height === 7.8 || p.radius === 0.4));
+  if (hide) c.userData.menuHide = true;
+}));
+let trainT = 3, trainX = -280, menuOn = null;
+const fogSaved = scene.fog;
+function setMenuScene(on) {
+  if (menuOn === on) return;
+  menuOn = on;
+  outdoor.visible = on; hall.visible = false;
+  scene.fog = on ? null : fogSaved;
+  segs.forEach(s => s.children.forEach(c => { if (c.userData.menuHide) c.visible = !on; }));
+}
+
+/* ---------- Liv i menyen: snø nær kameraet, skyer, tog på viadukten og flimrende lys ---------- */
 const nearN = 80, nearPos = new Float32Array(nearN * 3), nearVel = new Float32Array(nearN);
 for (let i = 0; i < nearN; i++) {
   nearPos[i * 3] = rnd(-4.5, 4.5); nearPos[i * 3 + 1] = rnd(0, 6); nearPos[i * 3 + 2] = rnd(-1, 7); nearVel[i] = rnd(0.5, 1.1);
@@ -1374,9 +1431,9 @@ const nearGeo = new THREE.BufferGeometry();
 nearGeo.setAttribute('position', new THREE.BufferAttribute(nearPos, 3));
 const snowNear = new THREE.Points(nearGeo, new THREE.PointsMaterial({ map: flakeTex, size: 0.3, transparent: true, depthWrite: false, opacity: 0.6 }));
 snowNear.frustumCulled = false; snowNear.visible = false; scene.add(snowNear);
-let trainT = 3, trainX = -30;
 function updateMenuLife(dt) {
   const inMenu = state === 'menu';
+  setMenuScene(inMenu);
   snowNear.visible = inMenu && CFG.snow;
   if (snowNear.visible) {
     for (let i = 0; i < nearN; i++) {
@@ -1388,12 +1445,14 @@ function updateMenuLife(dt) {
     nearGeo.attributes.position.needsUpdate = true;
   }
   if (inMenu) {
+    for (const c of clouds) { c.position.x += c.userData.sp * dt * 3; if (c.position.x > 200) c.position.x = -200; }
+    sunSprite.scale.setScalar(70 + Math.sin(time * 1.4) * 3);
     if (passTrain.visible) {
-      trainX += 8 * dt; passTrain.position.set(trainX, 0.9, 44);
-      if (trainX > 30) { passTrain.visible = false; trainT = rnd(8, 13); }
+      trainX += 40 * dt; passTrain.position.set(trainX, 1.8, 0);
+      if (trainX > 280) { passTrain.visible = false; trainT = rnd(5, 9); }
     } else {
       trainT -= dt;
-      if (trainT <= 0) { passTrain.visible = true; trainX = -30; }
+      if (trainT <= 0) { passTrain.visible = true; trainX = -280; }
     }
   } else { passTrain.visible = false; trainT = 3; }
   const f = inMenu ? 0.97 + 0.03 * Math.sin(time * 9.3) * Math.sin(time * 2.1) - (Math.random() < 0.004 ? 0.35 : 0) : 1;
@@ -1866,9 +1925,41 @@ function resetPlayer() {
 /* =====================================================================
    RAD-GENERERING
 ===================================================================== */
+const RAMP_LEN = 3.4, ROOF_Y = 3.76;
+function wedgeGeo(W, zf, zb, top, base) {
+  const F0 = [-W, base, zf], F1 = [W, base, zf], T0 = [-W, top, zb], T1 = [W, top, zb], B0 = [-W, base, zb], B1 = [W, base, zb];
+  const tris = [[T0, B0, F0], [F1, B1, T1], [F0, F1, T1], [F0, T1, T0], [F0, F1, B1], [F0, B1, B0], [T0, T1, B1], [T0, B1, B0]];
+  const arr = []; tris.forEach(t => t.forEach(q => arr.push(q[0], q[1], q[2])));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
+  return g;
+}
+function buildClimbTrain(len, moving) {
+  const g = new THREE.Group(), h = len / 2;
+  const body = buildTrain(len - RAMP_LEN, moving); body.position.z = -RAMP_LEN / 2; g.add(body);
+  g.add(new THREE.Mesh(wedgeGeo(1.02, h, h - RAMP_LEN, ROOF_Y, 0), new THREE.MeshLambertMaterial({ color: 0x5b6270, side: THREE.DoubleSide })));
+  g.add(new THREE.Mesh(wedgeGeo(1.1, h - 0.02, h - RAMP_LEN + 0.04, ROOF_Y + 0.07, 0.08), new THREE.MeshLambertMaterial({ color: 0xf4f8ff, emissive: 0x1c2432, side: THREE.DoubleSide })));
+  for (const x of [-0.6, 0, 0.6]) { const t = rnd(0.3, 0.8); S(g, 0.2, 1.4, 0.55, 1.1, 0xffffff, x, ROOF_Y * t + 0.14, h - RAMP_LEN * t, 0x1c2432); }
+  return g;
+}
+/* Høyde av tog-taket/rampen under et punkt (x-sjekk gjøres av kalleren). null = ingen støtte her */
+function trainSurf(o, z) {
+  const d = o.z + o.hl - z;
+  if (d < 0 || d > 2 * o.hl) return null;
+  return ROOF_Y * Math.min(1, d / RAMP_LEN);
+}
+function groundAt(x, z) {
+  let g = 0;
+  for (const o of obstacles) {
+    if (!o.climb || o.dead || Math.abs(o.x - x) >= o.hw + 0.05) continue;
+    const h = trainSurf(o, z);
+    if (h !== null && h > g) g = h;
+  }
+  return g;
+}
 function addObstacle(type, lane, zc, opts) {
   let mesh, hw, hl, y0 = 0, y1, mult = 1;
-  if (type === 'train') { const len = opts.len; mesh = buildTrain(len, !!opts.moving); hw = 1.0; hl = len / 2; y1 = 3.55; if (opts.moving) mult = MOVING_MULT; }
+  if (type === 'train') { const len = opts.len; mesh = opts.climb ? buildClimbTrain(len, !!opts.moving) : buildTrain(len, !!opts.moving); hw = 1.0; hl = len / 2; y1 = 3.55; if (opts.moving) mult = MOVING_MULT; }
   else if (type === 'snow') { mesh = buildSnow(); hw = 0.95; hl = 0.8; y1 = 0.7; }
   else if (type === 'gift') { mesh = buildGift(); hw = 0.95; hl = 0.8; y1 = 0.72; }
   else if (type === 'tree') { mesh = buildTree(); hw = 1.1; hl = 0.6; y1 = 0.8; }
@@ -1877,7 +1968,7 @@ function addObstacle(type, lane, zc, opts) {
   const x = LANES[lane], z = zc * mult;
   mesh.position.set(x, 0, z);
   scene.add(mesh);
-  obstacles.push({ type, mesh, x, z, hw, hl, y0, y1, mult, dead: false });
+  obstacles.push({ type, mesh, x, z, hw, hl, y0, y1, mult, dead: false, climb: type === 'train' && !!opts.climb });
 }
 function addItem(kind, x, y, z) {
   const mesh = kind === 'ornament' ? buildOrnament() : kind === 'heart' ? buildHeart() : kind === 'glogg' ? buildGlogg()
@@ -1891,7 +1982,7 @@ function spawnRow() {
   const entries = [], coinSpec = [];
   const free = rndInt(0, 2), others = [0, 1, 2].filter(l => l !== free);
   const low = () => pick(['snow', 'gift', 'tree']);
-  const trainE = (lane, len, moving) => ({ type: 'train', lane, len, moving });
+  const trainE = (lane, len, moving) => ({ type: 'train', lane, len, moving, climb: Math.random() < 0.4 });
   const mv = () => dist > 250 && Math.random() < 0.5;
   const anyObs = lane => { const r = Math.random(); return r < 0.36 ? { type: low(), lane } : r < 0.58 ? { type: 'barrier', lane } : r < 0.82 ? trainE(lane, rnd(8, 14), mv()) : { type: 'wall', lane }; };
   const coinLine = (lane, n, y) => { for (let j = 0; j < n; j++) coinSpec.push({ lane, dz: (j - (n - 1) / 2) * 1.6, y: y || 0.9, heart: Math.random() < 0.12 }); };
@@ -1939,7 +2030,7 @@ function spawnRow() {
   if (coinSpec.length) L = Math.max(L, Math.max.apply(null, coinSpec.map(c => Math.abs(c.dz))) * 2 + 1.4);
   const near = lastFar - gap, zc = near - L / 2;
   lastFar = near - L;
-  entries.forEach(e => addObstacle(e.type, e.lane, zc, { len: e.len, moving: e.moving }));
+  entries.forEach(e => addObstacle(e.type, e.lane, zc, { len: e.len, moving: e.moving, climb: e.climb }));
   coinSpec.forEach(c => addItem(c.heart ? 'heart' : 'ornament', LANES[c.lane], c.y, zc + c.dz));
   if (extra) addItem(extra.kind, LANES[extra.lane], 1.0, zc);
   rowCount++;
@@ -2234,7 +2325,7 @@ $('compStart').addEventListener('click', () => {
 const BOT_NAMES = ['Nissen-Nils', 'Kari Kontroll', 'Rudolf Rask', 'Gløgg-Gunnar', 'Pepper-Per', 'Tuva Tunnel', 'Snø-Sondre', 'Ruter-Rolf',
   'Julie Jernbane', 'Bjella Bjørg', 'Trine Trikk', 'Billett-Bjørn', 'Kaffe-Kåre', 'Lucia Lynrask', 'Ski-Silje', 'Pakke-Pål'];
 const BOT_ICONS = ['🦌', '🧝', '⛄', '🎅', '🤖', '🦊', '🐧', '🍪', '🎄', '🐻'];
-const AI_DIFF = { easy: { speed: 0.93, err: 1.7, life: 0.6 }, normal: { speed: 1.0, err: 1.0, life: 1.0 }, hard: { speed: 1.05, err: 0.45, life: 1.5 } };
+const AI_DIFF = { easy: { speed: 0.95, err: 1.5, life: 0.6 }, normal: { speed: 1.04, err: 0.75, life: 1.0 }, hard: { speed: 1.12, err: 0.35, life: 1.5 } };
 let aiRoster = null, bots = [], aiBoardTimer = 0, aiLastRank = 0, aiFeedT = -9, itemId = 0;
 const boardRows = [];
 function rollRoster(n) {
@@ -2255,8 +2346,18 @@ function makeNameTag(text, hue) {
   sp.scale.set(2.5, 0.62, 1);
   return sp;
 }
+function ghostify(rig) {
+  const map = new Map();
+  rig.root.traverse(o => {
+    if (!o.isMesh) return;
+    if (!map.has(o.material)) { const c = o.material.clone(); c.transparent = true; c.opacity = 0.5; map.set(o.material, c); }
+    o.material = map.get(o.material);
+  });
+  if (rig.cycle) rig.cycle.forEach(c => { if (map.has(c.m)) c.m = map.get(c.m); });
+}
 function createBotObj(b) {
   const root = new THREE.Group(), rig = buildRig(pick(SKINS).id);
+  ghostify(rig);
   root.add(rig.root);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.55, 14), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; root.add(shadow);
@@ -2277,7 +2378,7 @@ function makeBots() {
   const d = AI_DIFF[CFG.aiDiff] || AI_DIFF.normal;
   const offs = [-3, -8.5, -14, -20, -26, 3.2].sort(() => Math.random() - 0.5);
   return aiRoster.map((r, i) => {
-    const b = { name: r.name, icon: r.icon, skill: r.skill, m: (0.93 + 0.1 * r.skill) * d.speed, score: 0, dist: 0, kuler: 0, dead: false, deadT: 0,
+    const b = { name: r.name, icon: r.icon, skill: r.skill, m: (0.97 + 0.12 * r.skill) * d.speed, score: 0, dist: 0, kuler: 0, dead: false, deadT: 0,
       z: offs[i % offs.length], lane: rndInt(0, 2), x: 0, y: 0, vy: 0, onGround: true, slideT: 0, slideAmt: 0, phase: rnd(0, 6.28), pref: rndInt(0, 2),
       nextThink: rnd(0, 0.2), wander: rnd(2, 6), laneT: 0, watch: null, mistake: false, actFor: null, actKind: 'j', taken: new Set(), obj: null };
     b.x = LANES[b.lane];
@@ -2316,7 +2417,7 @@ function botThink(b, S, d) {
   const h = nearestHazard(b, look);
   if (h && h.o !== b.watch) {
     b.watch = h.o;
-    b.mistake = Math.random() < (0.07 + (1 - b.skill) * 0.2) * d.err;
+    b.mistake = Math.random() < (0.03 + (1 - b.skill) * 0.1) * d.err;
   }
   const blocking = h && (h.o.type === 'train' || h.o.type === 'wall');
   let target = b.lane;
@@ -2363,6 +2464,7 @@ function botCollide(b) {
     if (o.dead) continue;
     if (o.z - o.hl > b.z + PLAYER_HALF_D || o.z + o.hl < b.z - PLAYER_HALF_D) continue;
     if (Math.abs(o.x - b.x) >= o.hw + PLAYER_HALF_W) continue;
+    if (o.climb) { const hs = trainSurf(o, b.z); if (hs !== null && b.y >= hs - 0.3) continue; }
     if (b.y >= o.y1 || b.y + ph <= o.y0) continue;
     botCrash(b); return;
   }
@@ -2384,9 +2486,11 @@ function updateBotsPhysical(dt, S) {
     b.nextThink -= dt; if (b.nextThink <= 0) { b.nextThink = 0.12; botThink(b, S, d); }
     botAct(b, S);
     b.x += (LANES[b.lane] - b.x) * (1 - Math.exp(-dt * 14));
+    const gB = groundAt(b.x, b.z);
+    if (b.onGround) { if (b.y > gB + 0.01) { b.onGround = false; b.vy = 0; } else b.y = gB; }
     if (!b.onGround) {
       b.vy -= (b.vy > 0 ? G_UP : G_DOWN) * dt; b.y += b.vy * dt;
-      if (b.y <= 0) { b.y = 0; b.vy = 0; b.onGround = true; }
+      if (b.y <= gB) { b.y = gB; b.vy = 0; b.onGround = true; }
     }
     if (b.slideT > 0) b.slideT -= dt;
     botCollide(b);
@@ -2475,11 +2579,11 @@ function renderAI() {
     c.append(t, sk); box.appendChild(c);
   });
 }
-function openAI() { aiOpen = true; aiRoster = rollRoster(6); renderAI(); $('aiModal').classList.remove('hidden'); }
+function openAI() { aiOpen = true; aiRoster = rollRoster(4); renderAI(); $('aiModal').classList.remove('hidden'); }
 function closeAI() { aiOpen = false; $('aiModal').classList.add('hidden'); const a = document.activeElement; if (a && a.blur) a.blur(); }
 $('aiBtn').addEventListener('click', openAI);
 $('aiClose').addEventListener('click', closeAI);
-$('aiReroll').addEventListener('click', () => { aiRoster = rollRoster(6); renderAI(); });
+$('aiReroll').addEventListener('click', () => { aiRoster = rollRoster(4); renderAI(); });
 $('segAi').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; CFG.aiDiff = b.getAttribute('data-v'); saveCFG(); renderAI(); });
 $('aiStart').addEventListener('click', () => { closeAI(); startGame('ai'); });
 
@@ -2590,7 +2694,7 @@ function startGame(m) {
   const tag = $('modeTag');
   if (mode === 'comp' && who) { tag.hidden = false; tag.textContent = '🏆 ' + who.name + ' · ' + who.cls; }
   else if (mode === 'ai') { tag.hidden = false; tag.textContent = '🤖 KI-modus'; } else tag.hidden = true;
-  if (mode === 'ai') { if (!aiRoster) aiRoster = rollRoster(6); bots = makeBots(); initAiBoard(); aiLastRank = 0; aiBoardTimer = 0; aiFeedT = -9; }
+  if (mode === 'ai') { if (!aiRoster) aiRoster = rollRoster(4); bots = makeBots(); initAiBoard(); aiLastRank = 0; aiBoardTimer = 0; aiFeedT = -9; }
   else { $('aiBoard').classList.remove('show'); }
   updatePowerUI();
   state = 'playing';
@@ -2689,13 +2793,15 @@ function updatePlaying(dt) {
       Sound.jump(P.superJump);
     }
   }
+  const gY = groundAt(P.x, 0);
+  if (P.onGround) { if (P.y > gY + 0.01) { P.onGround = false; P.vy = 0; } else P.y = gY; }
   if (!P.onGround) {
     const gu = P.superJump ? G_UP_S : G_UP, gd = P.superJump ? G_DOWN_S : G_DOWN;
     P.vy -= (P.vy > 0 ? gu : gd * (P.fastFall ? 1.9 : 1)) * dt;
     P.y += P.vy * dt;
     if (P.slideQueue > 0) P.slideQueue -= dt;
-    if (P.y <= 0) {
-      P.y = 0; P.vy = 0; P.onGround = true; P.fastFall = false; P.superJump = false; P.squash = 0.6; Sound.land(); for (let q = 0; q < 6; q++) burst(P.x + rnd(-0.3, 0.3), 0.08, rnd(-0.2, 0.3), 0xeaf4ff, 1, 2);
+    if (P.y <= gY) {
+      P.y = gY; P.vy = 0; P.onGround = true; P.fastFall = false; P.superJump = false; P.squash = 0.6; Sound.land(); for (let q = 0; q < 6; q++) burst(P.x + rnd(-0.3, 0.3), 0.08, rnd(-0.2, 0.3), 0xeaf4ff, 1, 2);
       if (P.slideQueue > 0) startSlide();
     }
   }
@@ -2716,6 +2822,7 @@ function updatePlaying(dt) {
     if (o.dead) continue;
     if (o.z - o.hl > PLAYER_HALF_D || o.z + o.hl < -PLAYER_HALF_D) continue;
     if (Math.abs(o.x - P.x) >= o.hw + PLAYER_HALF_W) continue;
+    if (o.climb) { const hs = trainSurf(o, 0); if (hs !== null && P.y >= hs - 0.3) continue; }
     if (P.y >= o.y1 || P.y + ph <= o.y0) continue;
     const margin = speed * o.mult * dt * 1.5 + 0.08;
     onHit(o, o.z + o.hl < -PLAYER_HALF_D + margin);
@@ -2923,8 +3030,7 @@ function frame(now) {
       bulbA.color.setHex(bp === 0 ? 0xff3b30 : 0x4a1210); bulbB.color.setHex(bp === 1 ? 0xffd60a : 0x4a3d05);
     }
   }
-  hall.visible = state === 'menu'; if (hall.visible && state !== 'paused') updateWalkers(dt);
-  if (state !== 'paused') updateMenuLife(dt);
+  if (state !== 'paused') { updateWalkers(dt); updateMenuLife(dt); }
   updateVisuals(state === 'paused' ? 0 : dt);
   if (bots.length && state !== 'menu') for (const b of bots) updateBotVisuals(b, state === 'paused' ? 0 : dt);
   updateCamera(state === 'paused' ? 0.0001 : dt);
