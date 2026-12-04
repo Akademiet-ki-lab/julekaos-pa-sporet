@@ -1017,7 +1017,7 @@ const vestTex = makeTex(128, 128, (g, w, h) => {
   g.fillStyle = '#e8ff2a'; g.fillRect(0, 0, w, h);
   g.fillStyle = '#9aa300'; g.fillRect(0, 50, w, 6); g.fillRect(0, 100, w, 6);
   g.fillStyle = '#111'; g.font = '900 24px Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText('KONTROLL', w / 2, 30); g.font = '700 16px Arial,sans-serif'; g.fillText('BILLETT?', w / 2, 80);
+  g.font = '900 26px Arial,sans-serif'; g.fillText('BILLETT', w / 2, 34); g.font = '900 22px Arial,sans-serif'; g.fillText('KONTROLL', w / 2, 86);
 });
 const passTex = makeTex(256, 160, (g, w, h) => {
   const grd = g.createLinearGradient(0, 0, w, h); grd.addColorStop(0, '#0a49b8'); grd.addColorStop(1, '#1c7bff');
