@@ -182,7 +182,7 @@
   .results b{font-size:clamp(20px,5vw,26px);font-variant-numeric:tabular-nums}
   .comp-result{display:none;background:rgba(255,201,51,.12);border:2px solid rgba(255,201,51,.55);border-radius:16px;padding:10px 10px 8px;margin:8px 0;text-align:left}
   .comp-result.show{display:block}
-  #oAiBoard,#oBoard{max-height:none;overflow:visible}
+  #oAiBoard,#oBoard{max-height:150px;overflow-y:auto;overflow-x:hidden}
   .comp-result h3{margin:0 0 6px;font-size:15px;color:var(--gold);text-align:center}
   .comp-result .ranks{display:flex;gap:8px;margin-bottom:8px}
   .comp-result .ranks div{flex:1;background:rgba(0,0,0,.25);border-radius:12px;text-align:center;padding:6px 4px;font-size:12px;opacity:1}
@@ -228,6 +228,7 @@
     .over-msg{margin:4px auto} .results{margin:6px 0 4px}
     #oAiBoard .row,#oBoard .row{padding:4px 10px;font-size:13px} .comp-result{padding:6px 8px 4px} .comp-result .ranks b{font-size:20px}
   }
+  @media (max-width:480px){ #over .btns{flex-wrap:nowrap;gap:8px} #over .btn{padding:0 16px;font-size:16px} }
   @media (max-width:480px){ .set-row{grid-template-columns:104px 1fr auto;padding:4px 10px} .set-row label{font-size:13.5px} .seg button{padding:0 9px;font-size:12.5px} }
   #menu .menu-top,#menu .menu-mid,#menu .menu-bottom{transition:opacity .25s}
   #menu.dim .menu-top,#menu.dim .menu-mid,#menu.dim .menu-bottom{opacity:0;pointer-events:none}
@@ -305,6 +306,18 @@
   .ai-diff .seg{justify-self:end}
   #oAi .row{grid-template-columns:34px 1fr auto}
   @keyframes feed{0%{opacity:0;transform:translateY(4px)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+  @media (max-height:560px){
+    #over{padding:6px} #over .card{padding:0}
+    #over .over-title{font-size:30px} #over .over-msg{font-size:14px;margin:4px auto 2px}
+    #over .big-score b{font-size:34px} #over .stars{font-size:22px;min-height:26px;margin:0}
+    #over .results{margin:4px 0 2px} #over .results b{font-size:18px} #over .results div{padding:4px 2px}
+    #over .quip,#over .next-line{display:none} #over .unlock{margin:4px auto;padding:4px 10px;font-size:13px}
+    #over .comp-result{margin:4px 0;padding:6px} #over .comp-result .board{max-height:110px} #over .comp-result .ranks b{font-size:18px}
+    #over .btns{margin-top:6px} #over .btn{min-height:44px;font-size:16px;padding:0 22px}
+    #over #oAiBoard,#over #oBoard{max-height:92px} #over #oAiBoard .row,#over #oBoard .row{padding:2px 8px;font-size:11px} #over .over-msg{display:none} #over #oAi .ranks{display:none} #over #oAi h3{margin:0 0 2px;font-size:13px}
+    #over #oAi h3,#over #oAi .ranks{margin-bottom:4px}
+  }
+  #credit{position:fixed;left:0;right:0;bottom:max(0px,env(safe-area-inset-bottom));height:12px;line-height:12px;text-align:center;font-size:10px;letter-spacing:.06em;opacity:.6;pointer-events:none;z-index:16;color:#fff;text-shadow:0 1px 2px #000}
   @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
   @keyframes twinkle{0%,100%{opacity:.2;transform:scale(.6) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
   @keyframes shine{0%,55%{left:-60%}100%{left:140%}}
@@ -1222,12 +1235,142 @@ function addDecor(g, ptsA, ptsB) {
   g.add(L.mesh(batchMat)); g.add(B.mesh(batchBasic));
 }
 
-const segs = [];
-function buildSegment(i) {
-  const g = new THREE.Group();
-  const gravel = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.4, SEG), gravelMat);
-  gravel.position.set(0, -0.26, 0); g.add(gravel);
+const BIOMES = [
+  { name: 'T-banen', sky: 0x0b1020, fog: 0x0b1020 },
+  { name: 'Bru over fjorden', sky: 0x3d5a86, fog: 0x7d9cc4 },
+  { name: 'Jungelen med juletoget', sky: 0x0c2a1f, fog: 0x17402f },
+  { name: 'Julemarkedet', sky: 0x2a1f4a, fog: 0x3e2d62 }
+];
+const deckTex = makeTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#6b707a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#585e68'; g.lineWidth = 3;
+  for (let y = 0; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  for (let i = 0; i < 900; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.25)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+});
+deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.repeat.set(4, SEG / 2);
+const mossTex = makeTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#2c5a2a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) { const v = Math.random(); g.fillStyle = v < 0.4 ? '#1f4a1e' : v < 0.8 ? '#3d7a35' : '#eef6ff'; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+});
+mossTex.wrapS = mossTex.wrapT = THREE.RepeatWrapping; mossTex.repeat.set(4, SEG / 2);
+const waterTex = makeTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#1f4f78'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 120; i++) { g.strokeStyle = 'rgba(180,220,255,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 4 + Math.random() * 10, 0, Math.PI); g.stroke(); }
+});
+waterTex.wrapS = waterTex.wrapT = THREE.RepeatWrapping; waterTex.repeat.set(4, 4);
+const deckMat = new THREE.MeshLambertMaterial({ map: deckTex });
+const mossMat = new THREE.MeshLambertMaterial({ map: mossTex });
+const waterMat = new THREE.MeshLambertMaterial({ map: waterTex });
 
+const segs = [];
+function tunnelDeco(g, i) {
+  M(g, 13.4, 0.4, SEG, 0x1a1d27, 0, 7.9, 0);
+  for (const lz of [-12, -4, 4, 12]) M(g, 6.5, 0.08, 0.5, 0xfff1c9, 0, 7.66, lz, true);
+  for (const side of [-1, 1]) {
+    M(g, 2.3, 0.8, SEG, 0x77757a, side * 5.35, 0.4, 0);
+    M(g, 2.3, 0.12, SEG, 0xf2f6ff, side * 5.35, 0.86, 0, false, 0x1c2432);
+    M(g, 0.22, 0.02, SEG, 0xf5c400, side * 4.32, 0.93, 0, true);
+    M(g, 0.6, 0.3, SEG, 0xeaf1ff, side * 4.1, 0.05, 0, false, 0x1c2432);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(SEG, 4), tileMat);
+    wall.position.set(side * 6.5, 2, 0); wall.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(wall);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.3), new THREE.MeshBasicMaterial({ map: exitTex, fog: false }));
+    win.position.set(side * 6.46, 2.4, 0); win.rotation.y = wall.rotation.y; g.add(win);
+    M(g, 0.1, 0.14, 4.5, 0xf4f8ff, side * 6.44, 3.6, 0); M(g, 0.1, 0.14, 4.5, 0xf4f8ff, side * 6.44, 1.2, 0);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.375), signMats[(i * 2 + (side > 0 ? 1 : 0)) % signMats.length]);
+    sign.position.set(side * 6.44, 2.6, side * 6); sign.rotation.y = wall.rotation.y;
+    g.userData['sign' + side] = sign; g.add(sign);
+    for (const pz of [-8, 8]) {
+      M(g, 0.6, 7.8, 0.6, 0x6b6a70, side * 4.55, 3.9, pz);
+      M(g, 0.64, 0.5, 0.64, 0xc81d25, side * 4.55, 2.1, pz);
+      const w = new THREE.Mesh(wreathGeo, wreathMat);
+      w.position.set(side * 4.2, 3.5, pz); w.rotation.y = Math.PI / 2; g.add(w);
+      M(g, 0.12, 0.26, 0.34, 0xd8232a, side * 4.2, 3.1, pz);
+    }
+  }
+  addDecor(g, [], []);
+}
+function bridgeDeco(g) {
+  for (const side of [-1, 1]) {
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(34, SEG), waterMat);
+    water.rotation.x = -Math.PI / 2; water.position.set(side * 21.5, -2.6, 0); g.add(water);
+    M(g, 0.14, 1.0, SEG, 0x6f7785, side * 4.3, 0.95, 0);
+    M(g, 0.9, 2.4, 1.2, 0x5b616c, side * 4.5, -1.4, 0);
+    for (const pz of [-12, -4, 4, 12]) {
+      M(g, 0.12, 2.6, 0.12, 0x5f6672, side * 4.3, 1.4, pz);
+      M(g, 0.5, 0.12, 0.3, 0xfff1c9, side * 4.1, 2.75, pz, true);
+    }
+    for (let k = 0; k < 4; k++) {
+      const h = rnd(8, 26);
+      M(g, rnd(5, 9), h, rnd(6, 10), pick([0xd9a574, 0xc9826a, 0xe6d3b3, 0xb8c4d6, 0xa35a4c, 0xf0e6d0]), side * rnd(26, 40), h / 2 - 2, rnd(-14, 14));
+    }
+  }
+}
+function oldTrainCar(g, x, z) {
+  M(g, 2.4, 2.2, 6, 0x6b4a2b, x, 1.3, z);
+  M(g, 2.6, 0.25, 6.2, 0x3b2a1a, x, 2.5, z);
+  for (const zz of [-2, 0, 2]) M(g, 2.45, 0.8, 0.9, 0xffd27a, x, 1.7, z + zz, true);
+  for (const zz of [-2.5, 2.5]) for (const sx of [-1, 1]) S(g, 0.25, 1, 1, 1, 0x222222, x + sx * 0.9, 0.25, z + zz);
+  [0xff3b30, 0x34c759, 0xffd60a].forEach((c, k) => { for (const zz of [-2.4 + k * 2.4, -0.6 + k * 2.4]) S(g, 0.13, 1, 1, 1, c, x + 1.25, 2.1, z + zz); });
+}
+const jungleLeaf = [0x1f7a3d, 0x2a9a4e, 0x1a5c2e, 0x3aa55a];
+function jungleDeco(g, i) {
+  for (const side of [-1, 1]) {
+    const meadow = new THREE.Mesh(new THREE.PlaneGeometry(22, SEG), mossMat);
+    meadow.rotation.x = -Math.PI / 2; meadow.position.set(side * 15.5, -0.22, 0); g.add(meadow);
+    for (const z of [-13, -3, 7]) {
+      const x = side * rnd(10, 15), z2 = z + rnd(-2, 2), th = rnd(7, 10);
+      M(g, 0.9, th, 0.9, 0x5a3b22, x, th / 2, z2);
+      for (let k = 0; k < 6; k++) {
+        const f = S(g, 1.6, 2.2, 0.16, 0.6, jungleLeaf[k % 4], x + rnd(-1.6, 1.6), th + rnd(-0.3, 0.6), z2 + rnd(-1.6, 1.6));
+        f.rotation.set(rnd(-0.4, 0.4), rnd(0, 6.28), rnd(-0.5, 0.5));
+      }
+      for (let k = 0; k < 3; k++) M(g, 0.05, rnd(2, 4), 0.05, 0x2e8b3a, x + rnd(-1.2, 1.2), th - rnd(1, 3), z2 + rnd(-1, 1));
+    }
+    for (let k = 0; k < 6; k++) { const fern = new THREE.Mesh(cgeo(0.7, 1.0, 6), lam(pick(jungleLeaf))); fern.position.set(side * rnd(5.5, 8), 0.5, rnd(-14, 14)); g.add(fern); }
+    for (let k = 0; k < 5; k++) S(g, 0.1, 1, 1, 1, pick([0xff5fa2, 0xffd24a, 0xffffff]), side * rnd(5, 9), 0.12, rnd(-14, 14));
+    for (let k = 0; k < 2; k++) S(g, 0.7, 1.3, 0.6, 1.1, 0x6b6f66, side * rnd(6, 9), 0.2, rnd(-14, 14));
+    if (i % 3 === 0) oldTrainCar(g, side * 9.5, rnd(-4, 4));
+  }
+}
+function julemarkedDeco(g) {
+  const cols = [0xd8232a, 0x2e9e5b, 0x2f6fdc, 0xffc933];
+  for (const side of [-1, 1]) {
+    for (const z of [-10, 0, 10]) {
+      const x = side * 7.2, c = pick(cols);
+      M(g, 2.2, 1.2, 1.6, 0x8b5a2b, x, 0.6, z);
+      M(g, 2.4, 0.2, 2.0, c, x, 2.4, z);
+      for (let k = 0; k < 5; k++) M(g, 0.4, 0.22, 2.02, k % 2 ? 0xffffff : c, x - 1.0 + k * 0.5, 2.25, z);
+      M(g, 0.1, 2.2, 0.1, 0x3a2a1a, x - 1.05, 1.1, z - 0.9); M(g, 0.1, 2.2, 0.1, 0x3a2a1a, x + 1.05, 1.1, z - 0.9);
+      M(g, 1.8, 0.3, 0.1, 0xffd27a, x, 1.6, z + 0.82, false, 0x6b4a00);
+      for (let k = 0; k < 3; k++) M(g, 0.35, 0.3, 0.35, pick(cols), x - 0.6 + k * 0.6, 1.4, z + 0.2);
+    }
+    for (let k = 0; k < 4; k++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffd27a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      sp.scale.set(1.6, 1.6, 1); sp.position.set(side * 5.2, 3.2, -12 + k * 8); g.add(sp);
+    }
+    for (const z of [-14, 4, 13]) {
+      const x = side * 15;
+      const tree = new THREE.Mesh(cgeo(1.6, 3.6, 8), lam(0x1f7a3d)); tree.position.set(x, 2.5, z); g.add(tree);
+      S(g, 0.25, 1, 1, 1, 0xffd24a, x, 4.6, z, 0x6b4a00);
+    }
+  }
+}
+function buildRuinTrain(len) {
+  const g = new THREE.Group(), h = len / 2;
+  M(g, 2.1, 2.7, len, 0x7a5a3a, 0, 1.9, 0);
+  M(g, 2.3, 0.3, len + 0.1, 0x3d6b3a, 0, 3.4, 0);
+  M(g, 1.9, 0.5, len - 0.6, 0x2a2a30, 0, 0.3, 0);
+  for (let z = -h + 1.5; z < h - 1; z += 2.4) M(g, 2.14, 0.7, 1.1, 0x11161c, 0, 2.2, z);
+  for (let k = 0; k < 6; k++) { M(g, 0.06, rnd(1, 2.5), 0.06, 0x2e8b3a, 1.07, rnd(0.5, 2.5), rnd(-h, h)); M(g, 0.06, rnd(1, 2.5), 0.06, 0x2e8b3a, -1.07, rnd(0.5, 2.5), rnd(-h, h)); }
+  M(g, 2.0, 2.3, 0.12, 0x6b4a2b, 0, 1.9, h + 0.03);
+  return g;
+}
+function buildSegment(i, biome) {
+  const g = new THREE.Group();
+  g.userData.biome = biome;
+  const gMat = biome === 1 ? deckMat : biome === 2 ? mossMat : gravelMat;
+  const gravel = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.4, SEG), gMat);
+  gravel.position.set(0, -0.26, 0); g.add(gravel);
   const inst = new THREE.InstancedMesh(sleeperGeo, sleeperMat, 3 * SEG);
   const cap = new THREE.InstancedMesh(sleeperCapGeo, sleeperCapMat, 3 * SEG);
   inst.frustumCulled = false; cap.frustumCulled = false;
@@ -1240,60 +1383,38 @@ function buildSegment(i) {
   cap.count = kc;
   inst.instanceMatrix.needsUpdate = true; cap.instanceMatrix.needsUpdate = true;
   g.add(inst); g.add(cap);
-
   for (const lx of LANES) for (const s of [-0.62, 0.62]) {
     const r = new THREE.Mesh(bgeo(0.1, 0.16, SEG), railMat); r.position.set(lx + s, 0.08, 0); g.add(r);
     M(g, 0.06, 0.04, SEG, 0xeaf4ff, lx + s, 0.18, 0, false, 0x2a323d);
   }
-
-  for (const side of [-1, 1]) {
-    M(g, 2.3, 0.8, SEG, 0x77757a, side * 5.35, 0.4, 0);
-    M(g, 2.3, 0.12, SEG, 0xf2f6ff, side * 5.35, 0.86, 0, false, 0x1c2432);
-    M(g, 0.22, 0.02, SEG, 0xf5c400, side * 4.32, 0.93, 0, true);
-    M(g, 0.6, 0.3, SEG, 0xeaf1ff, side * 4.1, 0.05, 0, false, 0x1c2432);
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(SEG, 4), tileMat);
-    wall.position.set(side * 6.5, 2, 0); wall.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(wall);
-    const up = new THREE.Mesh(new THREE.PlaneGeometry(SEG, 3.8), lam(0x2c3040));
-    up.position.set(side * 6.5, 5.9, 0); up.rotation.y = wall.rotation.y; g.add(up);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.375), signMats[(i * 2 + (side > 0 ? 1 : 0)) % signMats.length]);
-    sign.position.set(side * 6.44, 2.6, side * 6); sign.rotation.y = wall.rotation.y;
-    g.userData['sign' + side] = sign; g.add(sign);
-    for (const pz of [-8, 8]) {
-      M(g, 0.6, 7.8, 0.6, 0x6b6a70, side * 4.55, 3.9, pz);
-      M(g, 0.64, 0.5, 0.64, 0xc81d25, side * 4.55, 2.1, pz);
-      const w = new THREE.Mesh(wreathGeo, wreathMat);
-      w.position.set(side * 4.2, 3.5, pz); w.rotation.y = Math.PI / 2; g.add(w);
-      M(g, 0.12, 0.26, 0.34, 0xd8232a, side * 4.2, 3.1, pz);
-    }
-  }
-  M(g, 13.4, 0.4, SEG, 0x1a1d27, 0, 7.9, 0);
-  for (const lz of [-12, -4, 4, 12]) M(g, 6.5, 0.08, 0.5, 0xfff1c9, 0, 7.66, lz, true);
-
-  const ptsA = [], ptsB = [], line = [];
-  for (const side of [-1, 1]) {
-    const x = side * 6.38;
-    for (let s = 0; s < 8; s++) {
-      const z0 = -SEG / 2 + s * 4;
-      const sag = u => 4.6 - 0.55 * Math.sin(Math.PI * u);
-      for (let q = 0; q < 12; q++) { const u0 = q / 12, u1 = (q + 1) / 12; line.push(x, sag(u0), z0 + u0 * 4, x, sag(u1), z0 + u1 * 4); }
-      for (let b = 0; b < 4; b++) {
-        const u = (b + 0.5) / 4;
-        const p = { x: x - side * 0.05, y: sag(u) - 0.1, z: z0 + u * 4, c: BULB_COLORS[(s * 4 + b + (side > 0 ? 2 : 0)) % 5] };
-        (b % 2 === 0 ? ptsA : ptsB).push(p);
-      }
-    }
-  }
-  addDecor(g, ptsA, ptsB);
-  const lg = new THREE.BufferGeometry();
-  lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(line), 3));
-  g.add(new THREE.LineSegments(lg, wireMat));
-  const mA = buildBulbMesh(ptsA), mB = buildBulbMesh(ptsB);
-  g.add(mA); g.add(mB); blinkA.push(mA); blinkB.push(mB);
+  if (biome === 0) tunnelDeco(g, i);
+  else if (biome === 1) bridgeDeco(g);
+  else if (biome === 2) jungleDeco(g, i);
+  else julemarkedDeco(g);
   return g;
 }
 function placeSegments() { segs.forEach((s, i) => { s.position.z = 16 - i * SEG; }); }
-for (let i = 0; i < SEG_N; i++) { const s = buildSegment(i); scene.add(s); segs.push(s); }
-placeSegments();
+let curBiome = -1, targetBiome = 0;
+const tmpSky = new THREE.Color(), tmpFog = new THREE.Color();
+function startBiome(b) {
+  targetBiome = b;
+  toast('NYTT STED: ' + BIOMES[b].name, 'cool', 2600);
+}
+function replaceSegment(i, b) {
+  const old = segs[i], g = buildSegment(i, b);
+  g.position.copy(old.position); scene.remove(old); scene.add(g); segs[i] = g;
+  return g;
+}
+function setBiome(b) {
+  targetBiome = b;
+  curBiome = b;
+  segs.forEach(s => scene.remove(s));
+  segs.length = 0;
+  for (let i = 0; i < SEG_N; i++) { const s = buildSegment(i, b); scene.add(s); segs.push(s); }
+  placeSegments();
+  scene.background.set(BIOMES[b].sky); scene.fog.color.set(BIOMES[b].fog);
+}
+setBiome(0);
 
 /* ---------- Stasjonshall bak tunnelen (vises i menyen) med folk som går forbi ---------- */
 const hall = new THREE.Group();
@@ -1363,66 +1484,48 @@ function makeWalker() {
     hall.add(w.g); walkers.push(w);
   }
 })();
-/* ---------- Utendørs menybakgrunn: himmel, by, skyer, viadukt og tog (animert) ---------- */
-const outdoor = new THREE.Group(); outdoor.visible = false; scene.add(outdoor);
-const skyTex = makeTex(8, 256, (g, w, h) => {
-  const gr = g.createLinearGradient(0, 0, 0, h);
-  gr.addColorStop(0, '#2b6fd0'); gr.addColorStop(0.55, '#7cc4f2'); gr.addColorStop(1, '#e6f6ff');
-  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+/* ---------- Menyscenen: stasjonshallen, folk som poserer rundt hovedpersonen og animert liv ---------- */
+const depTex = makeTex(512, 256, (g, w, h) => {
+  g.fillStyle = '#0b1020'; g.fillRect(0, 0, w, h);
+  g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillStyle = '#ffc933'; g.font = '900 34px Arial,sans-serif'; g.fillText('AVGANGER', 16, 30);
+  g.font = '700 30px Arial,sans-serif';
+  [['12:04', 'Majorstuen'], ['12:07', 'Sinsen'], ['12:09', 'Frognerseteren'], ['12:12', 'Grønland']].forEach((r, i) => {
+    g.fillStyle = '#ffc933'; g.fillText(r[0], 16, 86 + i * 44);
+    g.fillStyle = '#ffffff'; g.fillText(r[1], 120, 86 + i * 44);
+  });
+  g.fillStyle = '#ff6a5e'; g.fillText('Julepakke: 2 min forsinket', 16, 236);
 });
-outdoor.add(new THREE.Mesh(new THREE.SphereGeometry(260, 32, 20), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })));
-const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff3b0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-sunSprite.position.set(-70, 52, 190); sunSprite.scale.set(70, 70, 1); outdoor.add(sunSprite);
-[[-60, -28, 150, 0x58b86a, 2.6], [70, -30, 160, 0x3f9e62, 2.2], [0, -34, 200, 0x6cc977, 3]].forEach(h => {
-  const hill = new THREE.Mesh(new THREE.SphereGeometry(70, 24, 14), new THREE.MeshBasicMaterial({ color: h[3], fog: false }));
-  hill.scale.set(h[4], 0.42, 1); hill.position.set(h[0], h[1], h[2]); outdoor.add(hill);
+const depBoard = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.1), new THREE.MeshBasicMaterial({ map: depTex }));
+depBoard.position.set(-13.5, 4.6, 38); depBoard.rotation.y = Math.PI / 2; hall.add(depBoard);
+
+const menuCrowd = [];
+let crowdBuilt = false;
+function buildCrowd() {
+  crowdBuilt = true;
+  { const rig = buildRig('elf'), g = new THREE.Group(); g.add(rig.root); g.position.set(2.6, 0, 5.6); g.rotation.y = -0.35; g.visible = false; scene.add(g); menuCrowd.push({ g, rig, pose: 0, ph: 0.6 }); }
+[[-2.6, 3], [2.6, 3], [-2.6, 5.6], [0, 6.4], [-2.6, 8.2], [2.6, 8.2]].forEach((p, i) => {
+  const rig = buildRig(pick(SKINS).id), g = new THREE.Group();
+  g.add(rig.root); g.position.set(p[0], 0, p[1]); g.rotation.y = rnd(-0.25, 0.25); g.scale.setScalar(rnd(0.96, 1.04));
+  g.visible = false; scene.add(g);
+  menuCrowd.push({ g, rig, pose: i % 6, ph: rnd(0, 6) });
 });
-const bCols = [0xf4a6c0, 0x9ad0ff, 0xffe08a, 0xbff5d6, 0xc7b8ff, 0xffffff, 0x7fb6e8, 0xffb78a];
-for (let i = 0; i < 50; i++) {
-  const w = rnd(7, 14), h = rnd(12, 46), d = rnd(6, 12);
-  const b = new THREE.Mesh(bgeo(w, h, d), new THREE.MeshBasicMaterial({ color: pick(bCols), fog: false }));
-  b.position.set(-200 + i * 8 + rnd(-2, 2), h / 2 - 6, rnd(120, 150)); outdoor.add(b);
-  if (Math.random() < 0.6) {
-    const roof = new THREE.Mesh(bgeo(w * 0.5, 2.5, d * 0.5), new THREE.MeshBasicMaterial({ color: 0xd8232a, fog: false }));
-    roof.position.set(b.position.x, b.position.y + h / 2 + 1.25, b.position.z); outdoor.add(roof);
+}
+function poseCrowd(c, t) {
+  const r = c.rig, k = t + c.ph;
+  r.legL.rotation.set(0, 0, 0); r.legR.rotation.set(0, 0, 0);
+  r.armL.rotation.set(0, 0, 0); r.armR.rotation.set(0, 0, 0);
+  r.body.position.set(0, 0, 0); r.body.rotation.set(0, 0, 0); r.head.rotation.set(0, 0, 0);
+  switch (c.pose) {
+    case 0: r.armR.rotation.set(-2.7 + Math.sin(k * 7) * 0.35, 0, -0.25); r.armL.rotation.x = Math.sin(k * 2) * 0.08; r.body.position.y = Math.sin(k * 2) * 0.02; break;
+    case 1: r.armL.rotation.set(-2.9 + Math.sin(k * 5) * 0.15, 0, 0.2); r.armR.rotation.set(-2.9 + Math.sin(k * 5 + 0.6) * 0.15, 0, -0.2); r.body.position.y = Math.abs(Math.sin(k * 3)) * 0.12; break;
+    case 2: r.armL.rotation.set(-0.4, 0, 0.9); r.armR.rotation.set(-0.4, 0, -0.9); r.body.rotation.y = Math.sin(k * 1.2) * 0.1; break;
+    case 3: r.armL.rotation.set(-2.4, 0, 0); r.armR.rotation.set(0.3, 0, -0.6); r.legL.rotation.z = -0.25; r.legR.rotation.z = 0.25; r.body.rotation.z = Math.sin(k * 2) * 0.03; break;
+    case 4: r.armR.rotation.set(-1.6, 0, -0.3); r.head.rotation.y = Math.sin(k * 1.5) * 0.3; break;
+    default: r.armL.rotation.x = Math.sin(k * 2) * 0.1; r.armR.rotation.x = -Math.sin(k * 2) * 0.1; r.body.position.y = Math.abs(Math.sin(k * 1.6)) * 0.02;
   }
 }
-const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.93, fog: false });
-const clouds = [];
-for (let i = 0; i < 10; i++) {
-  const c = new THREE.Group(), n = rndInt(3, 5);
-  for (let k = 0; k < n; k++) {
-    const s = new THREE.Mesh(sgeo(rnd(2.6, 4.2)), cloudMat);
-    s.position.set(k * 3.4 - n * 1.7, rnd(-0.6, 0.9), rnd(-1.2, 1.2)); s.scale.set(1.25, 0.75, 1); c.add(s);
-  }
-  c.position.set(rnd(-170, 170), rnd(26, 52), rnd(70, 200)); c.userData.sp = rnd(0.8, 2.2);
-  clouds.push(c); outdoor.add(c);
-}
-const viaduct = new THREE.Group(); viaduct.position.set(0, 0, 80); outdoor.add(viaduct);
-M(viaduct, 460, 1.8, 7, 0xd9d4c8, 0, 0.9, 0);
-M(viaduct, 460, 0.16, 0.16, 0x9aa2ae, 0, 1.88, 1.6); M(viaduct, 460, 0.16, 0.16, 0x9aa2ae, 0, 1.88, -1.6);
-for (let x = -230; x <= 230; x += 16) M(viaduct, 1.8, 26, 2.2, 0xc9c2b2, x, -12, 0);
-const passTrain = buildTrain(12, true);
-passTrain.rotation.y = Math.PI / 2; passTrain.visible = false; viaduct.add(passTrain);
 
-/* ---------- Innendørs elementer skjules i menyen (vegger, tak, skilt, lamper) ---------- */
-segs.forEach(s => s.children.forEach(c => {
-  const p = c.geometry && c.geometry.parameters;
-  const hide = c.material === tileMat || c.material === bulbMat || c.type === 'LineSegments' ||
-    (p && (p.width === SEG || p.width === 13.4 || p.width === 6.5 || p.width === 4.4 || p.width === 1.45 || p.height === 7.8 || p.radius === 0.4));
-  if (hide) c.userData.menuHide = true;
-}));
-let trainT = 3, trainX = -280, menuOn = null;
-const fogSaved = scene.fog;
-function setMenuScene(on) {
-  if (menuOn === on) return;
-  menuOn = on;
-  outdoor.visible = on; hall.visible = false;
-  scene.fog = on ? null : fogSaved;
-  segs.forEach(s => s.children.forEach(c => { if (c.userData.menuHide) c.visible = !on; }));
-}
-
-/* ---------- Liv i menyen: snø nær kameraet, skyer, tog på viadukten og flimrende lys ---------- */
 const nearN = 80, nearPos = new Float32Array(nearN * 3), nearVel = new Float32Array(nearN);
 for (let i = 0; i < nearN; i++) {
   nearPos[i * 3] = rnd(-4.5, 4.5); nearPos[i * 3 + 1] = rnd(0, 6); nearPos[i * 3 + 2] = rnd(-1, 7); nearVel[i] = rnd(0.5, 1.1);
@@ -1433,7 +1536,9 @@ const snowNear = new THREE.Points(nearGeo, new THREE.PointsMaterial({ map: flake
 snowNear.frustumCulled = false; snowNear.visible = false; scene.add(snowNear);
 function updateMenuLife(dt) {
   const inMenu = state === 'menu';
-  setMenuScene(inMenu);
+  hall.visible = inMenu;
+  if (inMenu && !crowdBuilt) buildCrowd();
+  menuCrowd.forEach(c => { c.g.visible = inMenu; if (inMenu) poseCrowd(c, time); });
   snowNear.visible = inMenu && CFG.snow;
   if (snowNear.visible) {
     for (let i = 0; i < nearN; i++) {
@@ -1444,17 +1549,6 @@ function updateMenuLife(dt) {
     }
     nearGeo.attributes.position.needsUpdate = true;
   }
-  if (inMenu) {
-    for (const c of clouds) { c.position.x += c.userData.sp * dt * 3; if (c.position.x > 200) c.position.x = -200; }
-    sunSprite.scale.setScalar(70 + Math.sin(time * 1.4) * 3);
-    if (passTrain.visible) {
-      trainX += 40 * dt; passTrain.position.set(trainX, 1.8, 0);
-      if (trainX > 280) { passTrain.visible = false; trainT = rnd(5, 9); }
-    } else {
-      trainT -= dt;
-      if (trainT <= 0) { passTrain.visible = true; trainX = -280; }
-    }
-  } else { passTrain.visible = false; trainT = 3; }
   const f = inMenu ? 0.97 + 0.03 * Math.sin(time * 9.3) * Math.sin(time * 2.1) - (Math.random() < 0.004 ? 0.35 : 0) : 1;
   bas(0xfff1c9).color.setHex(0xfff1c9).multiplyScalar(f);
 }
@@ -1720,9 +1814,9 @@ scene.add(inspector.root);
 ===================================================================== */
 const bulbA = new THREE.MeshBasicMaterial({ color: 0xff3b30 }), bulbB = new THREE.MeshBasicMaterial({ color: 0xffd60a });
 function addHeadGlow(g, x, y, z) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), glowMat); p.position.set(x, y, z); g.add(p); }
-function buildTrain(len, moving) {
+function buildTrain(len, moving, body = 0xd8232a) {
   const g = new THREE.Group(), h = len / 2;
-  M(g, 2.1, 2.9, len, 0xd8232a, 0, 2.0, 0);
+  M(g, 2.1, 2.9, len, body, 0, 2.0, 0);
   M(g, 1.9, 0.5, len - 0.6, 0x2a2a30, 0, 0.3, 0);
   M(g, 1.7, 0.18, len - 0.4, 0x9aa0a8, 0, 3.54, 0);
   M(g, 1.8, 0.16, len - 0.3, 0xf4f8ff, 0, 3.68, 0, false, 0x1a2230);
@@ -1915,6 +2009,7 @@ const camLook = new THREE.Vector3(0, 1.4, -12), camBase = new THREE.Vector3(0, 4
 function removeObj(o) { scene.remove(o.mesh); }
 function clearWorld() { obstacles.forEach(removeObj); obstacles.length = 0; items.forEach(removeObj); items.length = 0; clearBots(); }
 function resetPlayer() {
+  P.visY = 0;
   P.lane = P.fromLane = 1; P.x = 0; P.y = 0; P.vy = 0; P.onGround = true; P.coyote = 0; P.jumpBuf = 0; P.slideT = 0; P.slideAmt = 0;
   P.slideQueue = 0; P.fastFall = false; P.squash = 0; P.tilt = 0; P.superJump = false;
   player.root.visible = true; player.root.position.set(0, 0, 0); player.root.rotation.set(0, 0, 0);
@@ -1934,19 +2029,36 @@ function wedgeGeo(W, zf, zb, top, base) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals();
   return g;
 }
-function buildClimbTrain(len, moving) {
+function buildClimbTrain(len, moving, body = 0xd8232a) {
   const g = new THREE.Group(), h = len / 2;
-  const body = buildTrain(len - RAMP_LEN, moving); body.position.z = -RAMP_LEN / 2; g.add(body);
-  g.add(new THREE.Mesh(wedgeGeo(1.02, h, h - RAMP_LEN, ROOF_Y, 0), new THREE.MeshLambertMaterial({ color: 0x5b6270, side: THREE.DoubleSide })));
-  g.add(new THREE.Mesh(wedgeGeo(1.1, h - 0.02, h - RAMP_LEN + 0.04, ROOF_Y + 0.07, 0.08), new THREE.MeshLambertMaterial({ color: 0xf4f8ff, emissive: 0x1c2432, side: THREE.DoubleSide })));
-  for (const x of [-0.6, 0, 0.6]) { const t = rnd(0.3, 0.8); S(g, 0.2, 1.4, 0.55, 1.1, 0xffffff, x, ROOF_Y * t + 0.14, h - RAMP_LEN * t, 0x1c2432); }
+  const trainBody = buildTrain(len - RAMP_LEN, moving, body); trainBody.position.z = -RAMP_LEN / 2; g.add(trainBody);
+  const redMat = new THREE.MeshLambertMaterial({ color: body, side: THREE.DoubleSide });
+  g.add(new THREE.Mesh(wedgeGeo(1.02, h, h - RAMP_LEN, ROOF_Y, 0), redMat));
+  g.add(new THREE.Mesh(wedgeGeo(1.0, h - 0.03, h - RAMP_LEN + 0.05, ROOF_Y + 0.08, 0.1), new THREE.MeshLambertMaterial({ color: 0xf4f8ff, emissive: 0x1c2432, side: THREE.DoubleSide })));
+  for (const sx of [-1, 1]) {
+    const wall = new THREE.Mesh(wedgeGeo(0.08, h, h - RAMP_LEN, ROOF_Y, 0), redMat);
+    wall.geometry.translate(sx * 1.1, 0, 0); g.add(wall);
+    S(g, 0.12, 1, 1, 1, 0xffd24a, sx * 1.1, ROOF_Y + 0.1, h - RAMP_LEN, 0x6b4a00);
+  }
+  const ang = Math.atan2(ROOF_Y, RAMP_LEN);
+  for (const t of [0.25, 0.55, 0.85]) {
+    const st = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.07, 0.14), lam(0xffd000));
+    st.position.set(0, ROOF_Y * t + 0.06, h - RAMP_LEN * t); st.rotation.x = ang; g.add(st);
+  }
+  for (let k = 0; k < 7; k++) { const t = rnd(0.15, 0.95); S(g, 0.2, 1.4, 0.45, 1.2, 0xf4f8ff, rnd(-0.85, 0.85), ROOF_Y * t + 0.12, h - RAMP_LEN * t, 0x1c2432); }
   return g;
 }
 /* Høyde av tog-taket/rampen under et punkt (x-sjekk gjøres av kalleren). null = ingen støtte her */
 function trainSurf(o, z) {
   const d = o.z + o.hl - z;
-  if (d < 0 || d > 2 * o.hl) return null;
-  return ROOF_Y * Math.min(1, d / RAMP_LEN);
+  if (d < -PLAYER_HALF_D || d > 2 * o.hl) return null;
+  return ROOF_Y * clamp(d / RAMP_LEN, 0, 1);
+}
+function climbSkip(o, z, y) {
+  const d = o.z + o.hl - z;
+  if (d > 2 * o.hl - PLAYER_HALF_D) return true;
+  const hs = trainSurf(o, z);
+  return hs !== null && y >= hs - 0.3;
 }
 function groundAt(x, z) {
   let g = 0;
@@ -1959,7 +2071,8 @@ function groundAt(x, z) {
 }
 function addObstacle(type, lane, zc, opts) {
   let mesh, hw, hl, y0 = 0, y1, mult = 1;
-  if (type === 'train') { const len = opts.len; mesh = opts.climb ? buildClimbTrain(len, !!opts.moving) : buildTrain(len, !!opts.moving); hw = 1.0; hl = len / 2; y1 = 3.55; if (opts.moving) mult = MOVING_MULT; }
+  const trainCol = curBiome === 2 ? 0x2e9e5b : 0xd8232a;
+  if (type === 'train') { const len = opts.len; mesh = opts.ruin ? buildRuinTrain(len) : opts.climb ? buildClimbTrain(len, !!opts.moving, trainCol) : buildTrain(len, !!opts.moving, trainCol); hw = 1.0; hl = len / 2; y1 = 3.55; if (opts.moving) mult = MOVING_MULT; }
   else if (type === 'snow') { mesh = buildSnow(); hw = 0.95; hl = 0.8; y1 = 0.7; }
   else if (type === 'gift') { mesh = buildGift(); hw = 0.95; hl = 0.8; y1 = 0.72; }
   else if (type === 'tree') { mesh = buildTree(); hw = 1.1; hl = 0.6; y1 = 0.8; }
@@ -2017,6 +2130,10 @@ function spawnRow() {
     types.forEach((t, l) => entries.push(t === 'train' ? (Math.random() < 0.35 ? { type: 'wall', lane: l } : trainE(l, len, m)) : { type: t === 'low' ? low() : 'barrier', lane: l }));
   }
 
+  if (curBiome === 2 && entries.length <= 1 && rowCount > 3 && Math.random() < 0.4) {
+    const used = entries.map(e => e.lane), lanes = [0, 1, 2].filter(l => !used.includes(l));
+    if (lanes.length) entries.push({ type: 'train', lane: pick(lanes), len: rnd(8, 12), moving: false, climb: false, ruin: true });
+  }
   let extra = null;
   if (rowCount > 2 && Math.random() < 0.11) {
     let kind = pick(['glogg', 'glogg', 'star', 'star', 'boots', 'pass', 'pass']);
@@ -2030,7 +2147,7 @@ function spawnRow() {
   if (coinSpec.length) L = Math.max(L, Math.max.apply(null, coinSpec.map(c => Math.abs(c.dz))) * 2 + 1.4);
   const near = lastFar - gap, zc = near - L / 2;
   lastFar = near - L;
-  entries.forEach(e => addObstacle(e.type, e.lane, zc, { len: e.len, moving: e.moving, climb: e.climb }));
+  entries.forEach(e => addObstacle(e.type, e.lane, zc, { len: e.len, moving: e.moving, climb: e.climb, ruin: e.ruin }));
   coinSpec.forEach(c => addItem(c.heart ? 'heart' : 'ornament', LANES[c.lane], c.y, zc + c.dz));
   if (extra) addItem(extra.kind, LANES[extra.lane], 1.0, zc);
   rowCount++;
@@ -2464,7 +2581,7 @@ function botCollide(b) {
     if (o.dead) continue;
     if (o.z - o.hl > b.z + PLAYER_HALF_D || o.z + o.hl < b.z - PLAYER_HALF_D) continue;
     if (Math.abs(o.x - b.x) >= o.hw + PLAYER_HALF_W) continue;
-    if (o.climb) { const hs = trainSurf(o, b.z); if (hs !== null && b.y >= hs - 0.3) continue; }
+    if (o.climb && climbSkip(o, b.z, b.y)) continue;
     if (b.y >= o.y1 || b.y + ph <= o.y0) continue;
     botCrash(b); return;
   }
@@ -2591,7 +2708,7 @@ $('aiStart').addEventListener('click', () => { closeAI(); startGame('ai'); });
 const OVER = {
   caught: { t: 'Tatt igjen!', m: ['Kontrolløren tok deg igjen – du mistet siste T-bane!', 'Billett, takk! Nissen i uniform var raskere enn du trodde.'] },
   train: { t: 'Smell!', m: ['Du møtte en T-bane i full fart – julestemningen sank.', 'T-banen hadde ikke tenkt å vike for julenissen.'] },
-  barrier: { t: 'Stopp! Billettkontroll!', m: ['Du klarte verken å hoppe over eller skli under «Billettkontroll – God Jul!»', 'Sperringen sto stille. Det gjorde ikke du.'] },
+  barrier: { t: 'Stopp! Billettkontroll!', m: ['Du traff «Billettkontroll – God Jul!» – hopp over eller skli under den neste gang', 'Sperringen sto stille. Det gjorde ikke du.'] },
   wall: { t: 'Stengt for jul!', m: ['Veien var stengt for jule-rydding – du løp rett inn i sperringen!', 'Skiltet sa «Bytt spor!». Du leste det for sent.'] },
   snow: { t: 'Fast i snøfonna!', m: ['Du ble sittende fast i snøfonna – og kontrolløren tok deg!', 'Snøhaugen var dypere enn den så ut. Brrr!'] },
   gift: { t: 'Snublet i julegaven!', m: ['Du snublet i en glemt julegave. Håper den var til deg!', 'Kontrolløren sa «takk for gaven» og tok deg.'] },
@@ -2665,7 +2782,7 @@ $('retryBtn').addEventListener('click', () => startGame(mode));
 $('menuBtn').addEventListener('click', toMenu);
 
 function toMenu() {
-  clearWorld(); placeSegments();
+  clearWorld(); setBiome(0); placeSegments();
   state = 'menu'; speed = 0; frameDz = 0; boost = 0; chase = 1;
   Object.keys(PU).forEach(k => { PU[k] = 0; });
   applySkin(skinId); resetPlayer();
@@ -2680,7 +2797,7 @@ function toMenu() {
 function startGame(m) {
   Sound.unlock();
   if (m) mode = m;
-  clearWorld(); placeSegments();
+  clearWorld(); setBiome(0); placeSegments();
   applySkin(skinId); resetPlayer();
   elapsed = 0; dist = 0; scoreF = 0; kuler = 0; scoreShown = -1; kulerShown = -1; speed = 17;
   Object.keys(PU).forEach(k => { PU[k] = 0; });
@@ -2755,9 +2872,14 @@ function collect(it) {
 ===================================================================== */
 function scrollWorld(dz) {
   frameDz = dz;
-  for (const s of segs) {
+  for (let i = 0; i < segs.length; i++) {
+    let s = segs[i];
     s.position.z += dz;
-    if (s.position.z > 30) { s.position.z -= SEG * SEG_N; for (const side of [-1, 1]) s.userData['sign' + side].material = pick(signMats); }
+    if (s.position.z > 30) {
+      s.position.z -= SEG * SEG_N;
+      if (s.userData.biome !== targetBiome) s = replaceSegment(i, targetBiome);
+      for (const side of [-1, 1]) if (s.userData['sign' + side]) s.userData['sign' + side].material = pick(signMats);
+    }
   }
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
@@ -2780,6 +2902,10 @@ function updatePlaying(dt) {
   const mult = PU.star > 0 ? 2 : 1;
   const dz = speed * dt;
   dist += dz; scoreF += dz * mult;
+  const bio = dist >= 2400 ? 3 : dist >= 1600 ? 2 : dist >= 800 ? 1 : 0;
+  if (bio !== targetBiome) startBiome(bio);
+  const kc = Math.min(1, dt * 0.6), tb = BIOMES[targetBiome];
+  scene.background.lerp(tmpSky.set(tb.sky), kc); scene.fog.color.lerp(tmpFog.set(tb.fog), kc);
   scrollWorld(dz);
   while (lastFar > -SPAWN_DIST) spawnRow();
 
@@ -2822,7 +2948,7 @@ function updatePlaying(dt) {
     if (o.dead) continue;
     if (o.z - o.hl > PLAYER_HALF_D || o.z + o.hl < -PLAYER_HALF_D) continue;
     if (Math.abs(o.x - P.x) >= o.hw + PLAYER_HALF_W) continue;
-    if (o.climb) { const hs = trainSurf(o, 0); if (hs !== null && P.y >= hs - 0.3) continue; }
+    if (o.climb && climbSkip(o, 0, P.y)) continue;
     if (P.y >= o.y1 || P.y + ph <= o.y0) continue;
     const margin = speed * o.mult * dt * 1.5 + 0.08;
     onHit(o, o.z + o.hl < -PLAYER_HALF_D + margin);
@@ -2861,7 +2987,9 @@ function updateDying(dt) {
 
 function updateVisuals(dt) {
   const pr = player, r = pr.rig;
-  pr.root.position.x = P.x; pr.root.position.y = P.y;
+  if (P.visY === undefined) P.visY = P.y;
+  P.visY += (P.y - P.visY) * Math.min(1, dt * 22);
+  pr.root.position.x = P.x; pr.root.position.y = P.visY;
   const dxl = LANES[P.lane] - P.x;
   P.tilt += (clamp(-dxl * 0.12, -0.3, 0.3) - P.tilt) * Math.min(1, dt * 12);
   pr.root.rotation.z = P.tilt;
@@ -2931,10 +3059,11 @@ function updateVisuals(dt) {
   const heat = state === 'menu' ? 1 : (state === 'playing' ? ((time - lastStumble < 4) ? 0.86 : (elapsed < 3.4 ? 1 : 0)) : 0);
   if (state === 'playing' || state === 'menu') chase += (heat - chase) * Math.min(1, dt * 1.6);
   const ins = inspector;
-  ins.root.position.z = caughtNow ? 0.9 : 16 - 12.8 * clamp(chase, 0, 1.3);
-  const side = (P.x > 0.5 ? -1 : 1) * 1.3 * (caughtNow ? 0 : clamp(chase, 0, 1));
+  const menuG = state === 'menu' && !skinsOpen;
+  ins.root.position.z = caughtNow ? 0.9 : menuG ? 4.6 : 16 - 12.8 * clamp(chase, 0, 1.3);
+  const side = menuG ? 2.8 : (P.x > 0.5 ? -1 : 1) * 1.3 * (caughtNow ? 0 : clamp(chase, 0, 1));
   ins.root.position.x += (P.x + side - ins.root.position.x) * Math.min(1, dt * 5);
-  ins.root.visible = ins.root.position.z < 13.5 || state === 'menu';
+  ins.root.visible = state !== 'menu' && (ins.root.position.z < 13.5 || caughtNow);
   const iph = P.runPhase * 0.96 + 1.5;
   if (state === 'playing' || state === 'paused') {
     const sw = Math.sin(iph);
@@ -2994,8 +3123,8 @@ function updateCamera(dt) {
     tx = P.x + 3.4; ty = 2.4; tz = 4.6; lx = P.x; ly = 1.0; lz = 0; rate = 3;
   } else {
     const s = view.s;
-    tx = P.x * view.sway; ty = 4.4 + (s - 1) * 2.4 + P.y * 0.4; tz = 8.4 * s;
-    lx = P.x * view.sway * 0.65; ly = 1.4 + P.y * 0.5; lz = -12;
+    tx = P.x; ty = 4.4 + (s - 1) * 2.4 + P.visY * 0.8; tz = 8.4 * s;
+    lx = P.x * 0.85; ly = 1.4 + P.visY * 0.9; lz = -12;
     rate = camTrans > 0 ? 3.2 : 9;
     fov = view.fov + boost * 7 + clamp((speed - 17) * 0.2, 0, 4);
   }
@@ -3048,5 +3177,6 @@ requestAnimationFrame(frame);
 
 })();
 </script>
+<div id="credit">Laget av Qasim Khan</div>
 </body>
 </html>
