@@ -317,7 +317,7 @@
     #over #oAiBoard,#over #oBoard{max-height:92px} #over #oAiBoard .row,#over #oBoard .row{padding:2px 8px;font-size:11px} #over .over-msg{display:none} #over #oAi .ranks{display:none} #over #oAi h3{margin:0 0 2px;font-size:13px}
     #over #oAi h3,#over #oAi .ranks{margin-bottom:4px}
   }
-  #credit{position:fixed;left:0;right:0;bottom:max(0px,env(safe-area-inset-bottom));height:20px;line-height:20px;text-align:center;font-size:16px;letter-spacing:.06em;opacity:.85;pointer-events:none;z-index:16;color:#000;text-shadow:none}
+  #credit{position:fixed;left:0;right:0;bottom:max(0px,env(safe-area-inset-bottom));height:26px;line-height:26px;text-align:center;font-family:'Arial Black',Arial,sans-serif;font-size:17px;font-weight:900;letter-spacing:.06em;opacity:.85;pointer-events:none;z-index:16;color:#fff;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 -2px 0 #000,0 2px 0 #000,-2px 0 0 #000,2px 0 0 #000}
   @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
   @keyframes twinkle{0%,100%{opacity:.2;transform:scale(.6) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
   @keyframes shine{0%,55%{left:-60%}100%{left:140%}}
@@ -3068,7 +3068,7 @@ function updateVisuals(dt) {
   if (state === 'playing' || state === 'paused') {
     const sw = Math.sin(iph);
     ins.legL.rotation.x = sw; ins.legR.rotation.x = -sw;
-    ins.armL.rotation.x = -1.7 + Math.sin(time * 14) * 0.15; ins.armR.rotation.x = -sw - 0.2;
+    ins.armL.rotation.x = -sw * 0.9; ins.armR.rotation.x = sw * 0.9;
     ins.body.position.y = Math.abs(Math.cos(iph)) * 0.09; ins.body.rotation.x = 0.12; ins.head.rotation.z = 0;
   } else if (state === 'menu') {
     ins.legL.rotation.x = 0.08; ins.legR.rotation.x = -0.08;
